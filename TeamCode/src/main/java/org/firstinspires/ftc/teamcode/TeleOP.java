@@ -26,8 +26,14 @@ public class TeleOP extends NextOpMode {
 
     @Override
     public void start(){
-        robot.moveMechanism.init();
-        robot.moveMechanism.move(gamepad1).schedule();
+        robot.Intake.init();
+        robot.Move.init();
+        robot.Shooter.init();
+
+        robot.Move.move(gamepad1).schedule();
+        robot.Intake.intake(gamepad2).schedule();
+        robot.Shooter.Shoot(gamepad2).schedule();
+        robot.Shooter.StopShoot(gamepad2).schedule();
     }
 
     @Override

@@ -32,7 +32,7 @@ public class Move implements Mechanism {
     double deadzone = 0.05;
 
 
-    void init(){
+    public void init(){
 
         fl.setDirection(NextMotor.Direction.REVERSE);
         rl.setDirection(NextMotor.Direction.REVERSE);

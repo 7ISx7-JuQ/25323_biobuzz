@@ -21,7 +21,7 @@ public class Intake implements Mechanism {
 
     ElapsedTime time = new ElapsedTime();
 
-    void init(){
+    public void init(){
 
         intake.setZeroPowerBehavior(NextMotor.ZeroPowerBehavior.BRAKE);
 
