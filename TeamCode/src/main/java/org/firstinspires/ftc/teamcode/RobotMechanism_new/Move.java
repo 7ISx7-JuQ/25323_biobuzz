@@ -54,7 +54,7 @@ public class Move implements Mechanism {
     {
 
         double yaw = imu.getYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
-        double target = Math.toDegrees(Math.atan2(-gamepad.left_stick_y,gamepad.left_stick_x));
+        double target = Math.toDegrees(Math.atan2(gamepad.left_stick_x,-gamepad.left_stick_y));
 
         double moveAngle = target - yaw;
         if(moveAngle > 180)
