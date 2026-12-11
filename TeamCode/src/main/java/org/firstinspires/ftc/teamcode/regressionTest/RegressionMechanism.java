@@ -17,6 +17,13 @@ public class RegressionMechanism implements Mechanism {
     NextServo hoodServo = new NextServo("hood");
     NextServo shooterDir = new NextServo("shooterdirection");
 
+    void test(){
+        flyWheel.getVelocityConstants()
+                .withP(1)
+                .withI(1)
+                .withD(1);
+    }
+
     Command shot(IntSupplier RPM) {return infinite(()->{
         flyWheel.setVelocitySetpoint(DegreesPerSecond.of(RPM.getAsInt()*6.0));
     });}
