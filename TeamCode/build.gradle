@@ -42,7 +42,7 @@ android {
 
 dependencies {
     implementation project(':FtcRobotController')
-    implementation 'dev.nextftc.v2:control:VERSION'
-    implementation 'dev.nextftc.v2:hardware:VERSION'
-    implementation 'dev.nextftc.v2:robot:VERSION'
+
+    // 로봇 없이 PC에서 도는 단위 테스트 (조준·발사 계산 등). 실행: ./gradlew :TeamCode:testDebugUnitTest
+    testImplementation 'junit:junit:4.13.2'
 }

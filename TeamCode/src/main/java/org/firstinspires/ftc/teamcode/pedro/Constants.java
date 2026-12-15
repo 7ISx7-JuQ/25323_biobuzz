@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.teamcode.legacy.robot.HardwareNames;
+import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
 /**
  * 25323 로봇 설정.
@@ -26,7 +26,7 @@ public class Constants {
     /**
      * 주행 모터. 포트 이름은 확정(fl, fr, rl, rr).
      * 방향은 2026-11-21 Mecanum Tuner 결과 (왼쪽 2개 REVERSE, 오른쪽 2개 FORWARD).
-     * TeleOp(robot/Drive)과 Park Auto도 이 값을 쓴다.
+     * TeleOp과 Auto 모두 이 값을 쓴다 (subsystems/Drivetrain).
      */
     public static MecanumConfig driveConfig = new MecanumConfig(c -> {
         c.frontLeftName.set(HardwareNames.FRONT_LEFT);
@@ -43,8 +43,7 @@ public class Constants {
     /**
      * Pinpoint 위치 센서.
      * 이름 "pinpoint", 4-bar pod 확정. I2C는 Control Hub bus 1 (bus 0은 허브 내장 IMU 자리).
-     * ⚠ 2026-11-21: 좌우(Y) 데드휠 고장, 여분 없음 → Pedro 경로 오토는 쓰지 않음 (opmode/BackupAuto 사용).
-     *   데드휠을 교체하면 Pinpoint Tuner → Foresight Tuner 순서로 다시 진행할 것.
+     * 2026-12-15: 좌우(Y) 데드휠 수리 완료. 남은 일 = Pinpoint Tuner → Foresight Tuner 순서로 튜닝.
      * TODO(25323): 방향·오프셋은 임시값. Pinpoint Tuner 결과로 교체.
      *  방법: https://pedropathing.com/docs/pathing/tuning/localization/pinpoint
      */
@@ -70,6 +69,7 @@ public class Constants {
     /** Foresight 튜닝 결과를 붙여넣었으면 true. false인 동안 경로 주행(오토)은 시작되지 않는다. */
     public static final boolean FORESIGHT_TUNED = false;
 
+    /** 경로 주행용 (오토). Foresight 튜닝 전이면 시작을 막는다. */
     public static Follower create(HardwareMap h) {
         if (!FORESIGHT_TUNED) {
             throw new IllegalStateException(
@@ -80,6 +80,18 @@ public class Constants {
                 new PinpointLocalizer(h, localizerConfig),
                 new Mecanum(h, driveConfig),
                 new Foresight(foresightConfig)
+        );
+    }
+
+    /**
+     * 수동 주행용 (TeleOp). 위치 추정과 모터만 쓰므로 Foresight 튜닝 전에도 동작한다.
+     * 튜닝 전에는 경로 계산기가 없으니 follow()/hold() 를 부르면 안 된다.
+     */
+    public static Follower createManual(HardwareMap h) {
+        return new Follower(
+                new PinpointLocalizer(h, localizerConfig),
+                new Mecanum(h, driveConfig),
+                FORESIGHT_TUNED ? new Foresight(foresightConfig) : null
         );
     }
 }
