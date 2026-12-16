@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.test.opmodes.auto;
+package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import static org.junit.Assert.*;
 
@@ -12,7 +12,6 @@ import org.firstinspires.ftc.teamcode.config.ShotTables;
 import org.firstinspires.ftc.teamcode.game.Alliance;
 import org.firstinspires.ftc.teamcode.game.BallType;
 import org.firstinspires.ftc.teamcode.game.HiveCell;
-import org.firstinspires.ftc.teamcode.opmodes.auto.ShootCollectShootPark;
 import org.firstinspires.ftc.teamcode.shooting.HiveAimSolver;
 import org.firstinspires.ftc.teamcode.shooting.ShotPlan;
 import org.junit.Test;

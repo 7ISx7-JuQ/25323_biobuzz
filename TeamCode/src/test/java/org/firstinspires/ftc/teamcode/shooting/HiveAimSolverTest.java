@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.test.shooting;
+package org.firstinspires.ftc.teamcode.shooting;
 
 import static org.junit.Assert.*;
 
@@ -9,9 +9,6 @@ import org.firstinspires.ftc.teamcode.config.FieldConstants;
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.game.Alliance;
 import org.firstinspires.ftc.teamcode.game.HiveCell;
-import org.firstinspires.ftc.teamcode.shooting.HiveAimSolver;
-import org.firstinspires.ftc.teamcode.shooting.ShotPlan;
-import org.firstinspires.ftc.teamcode.shooting.ShotTable;
 import org.junit.Test;
 
 public class HiveAimSolverTest {
