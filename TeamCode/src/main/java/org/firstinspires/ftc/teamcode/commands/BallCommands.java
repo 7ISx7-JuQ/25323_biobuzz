@@ -14,7 +14,7 @@ public final class BallCommands {
     /** 바닥의 공 줍기. 4개면 멈추고(G407), 상대 NECTAR 가 들어오면 바로 뱉는다(G408). */
     public static Command collect(BiobuzzRobot robot) {
         return Command.build()
-                .requiring(robot.intake, robot.feeder)
+                .requiring(robot.intake)
                 .setExecute(collecting(robot));
     }
 
@@ -22,31 +22,18 @@ public final class BallCommands {
     public static Command collectFromFlower(BiobuzzRobot robot) {
         Runnable collecting = collecting(robot);
         return Command.build()
-                .requiring(robot.intake, robot.feeder, robot.wedge)
+                .requiring(robot.intake, robot.wedge)
                 .setExecute(() -> {
                     robot.wedge.set(Wedge.State.EXTEND);
                     collecting.run();
                 });
     }
 
-    /** 경사로의 공을 전부 인테이크 쪽으로 배출. */
-    public static Command ejectAll(BiobuzzRobot robot) {
+    /** 인테이크와 경사로의 공을 바닥으로 배출. 누르고 있는 동안 입구 쪽 공부터 나간다. */
+    public static Command eject(BiobuzzRobot robot) {
         return Command.build()
-                .requiring(robot.intake, robot.feeder)
-                .setExecute(() -> {
-                    robot.intake.eject();
-                    robot.feeder.eject();
-                });
-    }
-
-    /** 인테이크에 걸린 공만 배출 (경사로의 공은 그대로). */
-    public static Command ejectIntake(BiobuzzRobot robot) {
-        return Command.build()
-                .requiring(robot.intake, robot.feeder)
-                .setExecute(() -> {
-                    robot.intake.eject();
-                    robot.feeder.stop();
-                });
+                .requiring(robot.intake)
+                .setExecute(robot.intake::eject);
     }
 
     private static Runnable collecting(BiobuzzRobot robot) {
@@ -56,13 +43,10 @@ public final class BallCommands {
             if (robot.balls.opponentAtEntry()) rejectUntil[0] = now + IntakeConfig.REJECT_TIME_S;
             if (now < rejectUntil[0]) {
                 robot.intake.eject();
-                robot.feeder.stop();
             } else if (robot.balls.isFull()) {
                 robot.intake.stop();
-                robot.feeder.stop();
             } else {
                 robot.intake.collect();
-                robot.feeder.collect();
             }
         };
     }

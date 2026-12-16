@@ -8,7 +8,6 @@ import org.firstinspires.ftc.teamcode.shooting.ShotPlan;
 import org.firstinspires.ftc.teamcode.subsystems.Aperture;
 import org.firstinspires.ftc.teamcode.subsystems.BallTracker;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
-import org.firstinspires.ftc.teamcode.subsystems.Feeder;
 import org.firstinspires.ftc.teamcode.subsystems.FlowerDeflector;
 import org.firstinspires.ftc.teamcode.subsystems.Flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.Gate;
@@ -38,7 +37,6 @@ public class BiobuzzRobot implements NextRobot {
     public final Drivetrain drivetrain = new Drivetrain();
     public final BallTracker balls = new BallTracker();
     public final Intake intake = new Intake();
-    public final Feeder feeder = new Feeder();
     public final Gate gate = new Gate();
     public final Wedge wedge = new Wedge();
     public final FlowerDeflector deflector = new FlowerDeflector();
@@ -48,7 +46,7 @@ public class BiobuzzRobot implements NextRobot {
     public final Turret turret = new Turret(fireControl::plan, wedge::clearsTurret);
 
     private final Set<Mechanism> mechanisms = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
-            drivetrain, balls, intake, feeder, gate, wedge, deflector, flywheel, aperture, hood, turret)));
+            drivetrain, balls, intake, gate, wedge, deflector, flywheel, aperture, hood, turret)));
 
     @Override
     public Set<Mechanism> getMechanisms() { return mechanisms; }

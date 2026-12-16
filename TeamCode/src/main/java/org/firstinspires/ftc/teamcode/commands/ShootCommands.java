@@ -41,13 +41,12 @@ public final class ShootCommands {
         ShotSequencer sequencer = new ShotSequencer();
         ShotSequencer.Inputs in = new ShotSequencer.Inputs();
         return Command.build()
-                .requiring(robot.flywheel, robot.gate, robot.feeder, robot.intake, robot.wedge, robot.deflector)
+                .requiring(robot.flywheel, robot.gate, robot.intake, robot.wedge, robot.deflector)
                 .setStart(() -> {
                     sequencer.reset();
                     robot.fireControl.setTarget(target);
                 })
                 .setExecute(() -> {
-                    robot.intake.stop();
                     robot.wedge.set(Wedge.State.SHOOT);
                     if (target == FireControl.Target.FLOWER) robot.deflector.deploy();
                     else robot.deflector.stow();
@@ -66,15 +65,15 @@ public final class ShootCommands {
                     if (sequencer.gateOpen()) robot.gate.open();
                     else robot.gate.close();
                     switch (sequencer.feed(in)) {
-                        case FIRE: robot.feeder.fire(); break;
-                        case INDEX: robot.feeder.index(); break;
-                        default: robot.feeder.stop();
+                        case FIRE: robot.intake.fire(); break;
+                        case INDEX: robot.intake.index(); break;
+                        default: robot.intake.stop();
                     }
                     Telemetry.log("발사 단계", sequencer.state());
                 })
                 .setEnd(condition -> {
                     robot.gate.close();
-                    robot.feeder.stop();
+                    robot.intake.stop();
                     robot.fireControl.setTarget(FireControl.Target.HIVE);
                 });
     }

@@ -61,7 +61,7 @@ public class ShotSequencer {
 
     public boolean gateOpen() { return state != State.PREPARING; }
 
-    /** 피더 동작. 블로커가 닫힌 동안에는 맨 앞 슬롯이 비었을 때만 다음 공을 당겨 온다. */
+    /** 피딩(인테이크 모터) 동작. 블로커가 닫힌 동안에는 맨 앞 슬롯이 비었을 때만 다음 공을 당겨 온다. */
     public Feed feed(Inputs in) {
         if (state == State.FEEDING) return Feed.FIRE;
         if (state == State.PREPARING && in.anyBall && !in.frontPresent) return Feed.INDEX;

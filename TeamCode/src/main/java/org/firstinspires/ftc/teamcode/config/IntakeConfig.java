@@ -2,19 +2,16 @@ package org.firstinspires.ftc.teamcode.config;
 
 import com.bylazar.configurables.annotations.Configurable;
 
-/** 인테이크 · 피더 · 블로커 · 통로 크기 · 컬러센서. "임의"는 아직 안 만든 장치라 측정 전 값이다. */
+/** 인테이크(피딩 겸용) · 블로커 · 통로 크기 · 컬러센서. "임의"는 아직 안 만든 장치라 측정 전 값이다. */
 @Configurable
 public class IntakeConfig {
     public static boolean INTAKE_REVERSED = true;      // 11/21 측정
+    /** 인테이크 모터 하나가 줍기와 슈터로의 피딩을 모두 한다. 줍기 / 배출 파워. */
     public static double INTAKE_POWER = 0.8;
     public static double INTAKE_EJECT_POWER = -0.5;
-
-    public static boolean FEEDER_REVERSED = false;     // 임의
-    /** 줍는 동안 경사로 위로 올리는 파워 / 블로커 앞으로 한 칸 당기는 파워 / 발사 파워 / 배출 파워. */
-    public static double FEEDER_COLLECT_POWER = 0.4;   // 임의
-    public static double FEEDER_INDEX_POWER = 0.35;    // 임의
-    public static double FEEDER_FIRE_POWER = 0.7;      // 11/21 인테이크로 급탄할 때 값
-    public static double FEEDER_EJECT_POWER = -0.5;    // 임의
+    /** 블로커 앞으로 한 칸 당기는 파워 / 발사할 때 슈터로 밀어 넣는 파워. */
+    public static double INTAKE_INDEX_POWER = 0.35;    // 임의
+    public static double INTAKE_FIRE_POWER = 0.7;      // 11/21 측정
 
     /** 블로커 (11/21 측정). 이동 속도 = 위치/초. */
     public static double GATE_OPEN = 0.700, GATE_CLOSED = 0.600;
@@ -26,8 +23,8 @@ public class IntakeConfig {
 
     /** 규칙 G407: 동시에 4개까지. */
     public static int MAX_BALLS = 4;
-    /** 상대 NECTAR 를 감지했을 때 뱉는 시간 (초, G408). */
-    public static double REJECT_TIME_S = 0.6;
+    /** 상대 NECTAR 가 입구 칸에서 사라진 뒤 더 뱉는 시간 (초, G408). 길면 뒤에 있는 우리 공까지 나간다. */
+    public static double REJECT_TIME_S = 0.3;          // 임의
 
     /** 이 거리(cm)보다 가까우면 공이 있다고 본다. */
     public static double BALL_DISTANCE_CM = 4.0;       // 임의

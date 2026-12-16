@@ -27,12 +27,11 @@ import java.util.List;
  *
  * Expansion Hub
  *   Motors     0 shooter    goBILDA 5203 6000rpm
- *              1 intake     goBILDA 5203 1150rpm
- *              2 feeder     (임의 배정 — 미제작)
+ *              1 intake     goBILDA 5203 1150rpm (줍기 + 슈터로 피딩)
  *   I2C bus 0~3  color0 ~ color3   REV Color Sensor V3 (임의 배정 — 미제작)
  *                color0 = 슈터 바로 앞, color3 = 인테이크 쪽 끝. 주소가 같아서 버스를 하나씩 따로 써야 한다.
  * </pre>
- * 규칙 R503: 모터 8개·서보 8개까지. 지금 모터 7개, 서보 6개.
+ * 규칙 R503: 모터 8개·서보 8개까지. 지금 모터 6개, 서보 6개.
  */
 public final class HardwareNames {
     private HardwareNames() { }
@@ -45,7 +44,6 @@ public final class HardwareNames {
 
     public static final String SHOOTER = "shooter";
     public static final String INTAKE = "intake";
-    public static final String FEEDER = "feeder";
 
     public static final String TURRET = "turret";
     public static final String BLOCKER = "blocker";
@@ -57,7 +55,7 @@ public final class HardwareNames {
     private static final String[] COLOR_SENSORS = {"color0", "color1", "color2", "color3"};
 
     private static final String[] MOTORS = {
-            FRONT_LEFT, BACK_LEFT, FRONT_RIGHT, BACK_RIGHT, SHOOTER, INTAKE, FEEDER};
+            FRONT_LEFT, BACK_LEFT, FRONT_RIGHT, BACK_RIGHT, SHOOTER, INTAKE};
     private static final String[] SERVOS = {TURRET, BLOCKER, WEDGE, HOOD, APERTURE, DEFLECTOR};
 
     public static String[] motors() { return MOTORS.clone(); }

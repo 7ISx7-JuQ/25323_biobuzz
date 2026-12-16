@@ -35,8 +35,7 @@ import dev.nextftc.robot.triggers.Trigger;
  *   LB            플라워 격추 발사 (마지막 60초부터)
  *   A             공 줍기
  *   D-pad 위      쐐기로 플라워에서 빼오기
- *   B             전부 배출
- *   D-pad 아래    인테이크만 배출
+ *   B             배출
  *  — 한 번 누르기
  *   RB            HIVE 가 TIP 됐을 때: 목표 CELL 바꾸기
  *   Y             예열 켜기/끄기
@@ -79,17 +78,15 @@ public class CompetitionTeleOp extends NextOpMode {
         robot.drivetrain.teleopDrive(gamepad1).schedule();
         driver.leftBumper().onTrue(robot.drivetrain.resetHeading());
 
-        Trigger ejectAll = operator.b();
-        Trigger ejectIntake = operator.dpadDown().and(ejectAll.negate());
-        Trigger noEject = ejectAll.or(operator.dpadDown()).negate();
+        Trigger eject = operator.b();
+        Trigger noEject = eject.negate();
         Trigger shootHive = operator.rightTrigger().isOver(0.5).and(noEject);
         Trigger shootFlower = operator.leftBumper().and(noEject).and(shootHive.negate());
         Trigger free = noEject.and(shootHive.negate()).and(shootFlower.negate());
         Trigger fromFlower = operator.dpadUp().and(free);
         Trigger collect = operator.a().and(free).and(fromFlower.negate());
 
-        ejectAll.whileTrue(BallCommands.ejectAll(robot));
-        ejectIntake.whileTrue(BallCommands.ejectIntake(robot));
+        eject.whileTrue(BallCommands.eject(robot));
         shootHive.whileTrue(ShootCommands.hive(robot));
         shootFlower.whileTrue(ShootCommands.flower(robot));
         fromFlower.whileTrue(BallCommands.collectFromFlower(robot));

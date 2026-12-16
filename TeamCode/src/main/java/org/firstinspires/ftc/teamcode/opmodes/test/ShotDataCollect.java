@@ -67,7 +67,7 @@ public class ShotDataCollect extends NextOpMode {
 
         operator.rightTrigger().isOver(0.5).whileTrue(ShootCommands.hive(robot));
         operator.a().whileTrue(BallCommands.collect(robot));
-        operator.b().whileTrue(BallCommands.ejectAll(robot));
+        operator.b().whileTrue(BallCommands.eject(robot));
         adjust(0, 0);
     }
 
