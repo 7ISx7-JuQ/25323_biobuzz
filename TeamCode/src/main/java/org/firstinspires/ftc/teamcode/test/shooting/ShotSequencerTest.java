@@ -1,7 +1,8 @@
-package org.firstinspires.ftc.teamcode.shooting;
+package org.firstinspires.ftc.teamcode.test.shooting;
 
 import static org.junit.Assert.*;
 
+import org.firstinspires.ftc.teamcode.shooting.ShotSequencer;
 import org.firstinspires.ftc.teamcode.shooting.ShotSequencer.Feed;
 import org.firstinspires.ftc.teamcode.shooting.ShotSequencer.State;
 import org.junit.Before;

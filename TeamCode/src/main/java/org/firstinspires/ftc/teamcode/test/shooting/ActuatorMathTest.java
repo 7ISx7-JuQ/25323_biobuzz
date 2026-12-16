@@ -1,8 +1,10 @@
-package org.firstinspires.ftc.teamcode.shooting;
+package org.firstinspires.ftc.teamcode.test.shooting;
 
 import static org.junit.Assert.*;
 
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
+import org.firstinspires.ftc.teamcode.shooting.FlywheelController;
+import org.firstinspires.ftc.teamcode.shooting.TurretMapping;
 import org.junit.Test;
 
 public class ActuatorMathTest {

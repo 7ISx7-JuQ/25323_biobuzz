@@ -1,7 +1,11 @@
-package org.firstinspires.ftc.teamcode.game;
+package org.firstinspires.ftc.teamcode.test.game;
 
 import static org.junit.Assert.*;
 
+import org.firstinspires.ftc.teamcode.game.Alliance;
+import org.firstinspires.ftc.teamcode.game.BallClassifier;
+import org.firstinspires.ftc.teamcode.game.BallInventory;
+import org.firstinspires.ftc.teamcode.game.BallType;
 import org.junit.Test;
 
 public class BallTest {

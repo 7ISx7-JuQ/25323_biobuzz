@@ -1,8 +1,10 @@
-package org.firstinspires.ftc.teamcode.util;
+package org.firstinspires.ftc.teamcode.test.util;
 
 import static org.junit.Assert.*;
 
 import org.firstinspires.ftc.teamcode.config.DriveConfig;
+import org.firstinspires.ftc.teamcode.util.HeadingHold;
+import org.firstinspires.ftc.teamcode.util.MotionEstimate;
 import org.junit.Test;
 
 public class MotionTest {
