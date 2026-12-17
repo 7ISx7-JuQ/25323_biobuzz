@@ -30,6 +30,7 @@ import org.firstinspires.ftc.teamcode.util.MathUtil;
  *
  * gamepad1  왼쪽 스틱 = 이동,  RT = 느리게
  *           오른쪽 스틱 = 그 방향을 바라보기 (필드 기준) / 좌우로 회전 (로봇 기준)
+ *           D-pad 좌/우 = 누르는 동안 그쪽으로 회전 (필드 기준일 때)
  *           LB = 방향 다시 맞추기 (필드 기준일 때)
  * 인테이크  gamepad1, gamepad2 둘 다 가능
  *           A = 줍기,  B = 배출 (누르는 동안. 같이 누르면 배출)

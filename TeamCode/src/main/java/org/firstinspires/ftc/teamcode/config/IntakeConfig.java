@@ -7,7 +7,7 @@ import com.bylazar.configurables.annotations.Configurable;
 public class IntakeConfig {
     public static boolean INTAKE_REVERSED = true;      // 11/21 측정
     /** 인테이크 모터 하나가 줍기와 슈터로의 피딩을 모두 한다. 줍기 / 배출 파워. */
-    public static double INTAKE_POWER = 0.8;
+    public static double INTAKE_POWER = 1;
     public static double INTAKE_EJECT_POWER = -0.5;
     /** 블로커 앞으로 한 칸 당기는 파워 / 발사할 때 슈터로 밀어 넣는 파워. */
     public static double INTAKE_INDEX_POWER = 0.35;    // 임의

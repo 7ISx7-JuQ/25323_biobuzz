@@ -15,6 +15,8 @@ public class DriveConfig {
     /** 이동 가속/감속 제한 (1초에 바뀌는 양). */
     public static double MOVE_ACCEL = 3.0, MOVE_DECEL = 6.0;
 
+    /** D-pad 좌/우로 회전하는 파워. 느린 모드에서는 SLOW_SCALE 을 곱한다. */
+    public static double SPIN_POWER = 0.4;
     /** 오른쪽 스틱을 이만큼 이상 밀어야 "그 방향을 봐라"로 본다. */
     public static double AIM_STICK_MIN = 0.6;
     /** 방위 제어: 오차 1°당 파워, 회전 속도 1°/s 당 감속 파워. */

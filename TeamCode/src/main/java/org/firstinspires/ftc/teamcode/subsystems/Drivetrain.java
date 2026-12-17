@@ -57,15 +57,20 @@ public class Drivetrain implements Mechanism {
                 () -> setPose(pose().withHeading(MatchState.alliance().driverHeading)));
     }
 
-    /** 왼쪽 스틱 = 필드 기준 이동, 오른쪽 스틱 = 바라볼 방향, RT = 느리게. 스틱 "위" 는 드라이버가 보는 방향. */
+    /**
+     * 왼쪽 스틱 = 필드 기준 이동, 오른쪽 스틱 = 바라볼 방향, D-pad 좌/우 = 누르는 동안 그쪽으로 회전, RT = 느리게.
+     * 스틱 "위" 는 드라이버가 보는 방향. D-pad 가 오른쪽 스틱보다 우선하고, 놓으면 멈춘 방향을 유지한다.
+     */
     public Command teleopDrive(Gamepad gamepad) {
         return infinite(() -> drive(
                 -gamepad.left_stick_y, -gamepad.left_stick_x,
                 -gamepad.right_stick_y, -gamepad.right_stick_x,
+                (gamepad.dpad_left ? 1 : 0) - (gamepad.dpad_right ? 1 : 0),
                 gamepad.right_trigger > 0.5));
     }
 
-    private void drive(double forward, double left, double aimForward, double aimLeft, boolean slow) {
+    private void drive(double forward, double left, double aimForward, double aimLeft,
+                       int spin, boolean slow) {
         double now = MathUtil.now();
         double dt = MathUtil.clamp(now - lastDrive, 0, 0.1);
         lastDrive = now;
@@ -83,7 +88,13 @@ public class Drivetrain implements Mechanism {
         Vector2D body = field.rotate(-heading);
 
         double scale = DriveConfig.MAX_SCALE * (slow ? DriveConfig.SLOW_SCALE : 1);
-        double turn = headingHold.update(aimForward, aimLeft, driverHeading, heading, velocity().omega, dt);
+        double turn;
+        if (spin != 0) {
+            headingHold.reset();     // 놓으면 회전이 멈춘 자리의 방향을 새로 기억한다
+            turn = spin * DriveConfig.SPIN_POWER * (slow ? DriveConfig.SLOW_SCALE : 1);
+        } else {
+            turn = headingHold.update(aimForward, aimLeft, driverHeading, heading, velocity().omega, dt);
+        }
         follower.manual(body.x() * scale, body.y() * scale * DriveConfig.STRAFE_CORRECTION, turn);
     }
 

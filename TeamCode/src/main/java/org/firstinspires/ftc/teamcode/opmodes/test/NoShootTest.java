@@ -26,7 +26,7 @@ import dev.nextftc.robot.triggers.Trigger;
  * INIT      gamepad1 X = BLUE, B = RED. 로봇은 그 동맹의 오토 시작 위치에 놓는다.
  * ⚠ START 를 누르면 블로커·쐐기·차단판·통로 크기 서보가 바로 기본 위치로 움직인다.
  *
- * gamepad1  TeleOp 과 같음 (왼쪽 스틱 이동, 오른쪽 스틱 방향, RT 느리게, LB 방향 다시 맞추기)
+ * gamepad1  TeleOp 과 같음 (왼쪽 스틱 이동, 오른쪽 스틱 방향, D-pad 좌/우 회전, RT 느리게, LB 방향 다시 맞추기)
  *
  * gamepad2  누르는 동안
  *   A            공 줍기 (4개면 정지, 상대 NECTAR 는 자동 배출)

@@ -13,6 +13,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.config.FlowerConfig;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.config.IntakeConfig;
+import org.firstinspires.ftc.teamcode.config.LightConfig;
 import org.firstinspires.ftc.teamcode.config.ShooterConfig;
 import org.firstinspires.ftc.teamcode.config.WedgeConfig;
 import org.firstinspires.ftc.teamcode.game.BallClassifier;
@@ -32,6 +33,7 @@ import java.util.Map;
  *           모터: A = +30%, B = −30% (누르는 동안)
  *           서보: X = 시작 위치로 켜기, D-pad 좌/우 = ∓0.01, LB/RB = ∓0.001
  * </pre>
+ * led 는 공 색 표시등이다. 위치 값을 바꾸면 색이 바뀐다 (값은 LightConfig).
  * ⚠ 쐐기는 5-turn 서보라 0.01 이 약 18° 다. 쐐기가 STOW 보다 높으면 터렛을 돌리지 말 것.
  */
 @TeleOp(name = "Hardware Check", group = "Test")
@@ -52,6 +54,8 @@ public class HardwareCheck extends LinearOpMode {
             names.add(n);
             servos.put(n, hardwareMap.tryGet(Servo.class, n));
         }
+        names.add(HardwareNames.STATUS_LIGHT);
+        servos.put(HardwareNames.STATUS_LIGHT, hardwareMap.tryGet(Servo.class, HardwareNames.STATUS_LIGHT));
         Servo turret = servos.get(HardwareNames.TURRET);
         if (turret instanceof PwmControl) {
             ((PwmControl) turret).setPwmRange(new PwmControl.PwmRange(
@@ -123,6 +127,7 @@ public class HardwareCheck extends LinearOpMode {
             case HardwareNames.TURRET: return ShooterConfig.TURRET_CENTER;
             case HardwareNames.APERTURE: return IntakeConfig.APERTURE_POLLEN;
             case HardwareNames.DEFLECTOR: return FlowerConfig.DEFLECTOR_STOWED;
+            case HardwareNames.STATUS_LIGHT: return LightConfig.YELLOW;
             default: return 0.5;
         }
     }
