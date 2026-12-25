@@ -9,6 +9,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
+import org.firstinspires.ftc.teamcode.robot.Shooter;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -17,69 +19,93 @@ import java.util.Locale;
  * Pedro Tuning 웹 UI에서 실행하는 슈터 속도 PIDF 자동 튜너.
  *
  * <ol>
- *   <li>F (피드포워드): 여러 파워로 개루프 회전 → 전압을 12V로 정규화한 파워-속도 직선을 맞추고,
- *       목표 속도에 필요한 파워로 F = 32767 · power / target 을 계산한다.</li>
- *   <li>P: 목표의 60% → 100% 스텝 응답(발사 후 속도 회복과 같은 상황)을 MIN_P부터 2배씩 키우며 측정하고,
- *       오버슈트/진동 한계를 넘지 않는 것 중 가장 빨리 회복하는 P를 고른다.</li>
+ *   <li>F (피드포워드): 여러 파워로 개루프 회전 → 전압을 12V로 정규화한 파워-속도 직선으로 대략 구한 뒤,
+ *       목표 속도로 실제로 돌리면서 남는 오차만큼 고친다 (F = 32767 · 필요한 파워 / target).</li>
+ *   <li>P: 공을 쏴서 속도가 떨어진 상황(목표의 90% → 100%)을 P마다 3번씩 재고,
+ *       가장 빨리 회복하는 것과 비슷한 P 중 <b>가장 작은 값</b>을 고른다 (P가 크면 센서 잡음까지 키워 모터가 떤다).</li>
  *   <li>I: 정상상태 오차가 남으면 I를 조금씩 올려 오차를 없애는 가장 작은 값을 찾는다.</li>
- *   <li>검증: 정지 → 목표, 60% → 목표 응답을 측정해 보고한다.</li>
+ *   <li>검증: 정지 → 목표, 90% → 목표 응답을 측정해 합격/불합격을 표시한다. 흔들리면 P를 절반으로 낮춰 다시 본다.</li>
+ *   <li>적용: 합격이면 찾은 값을 Shooter에 바로 넣는다 (코드 파일은 바뀌지 않으므로 로봇을 끄면 원래 값).</li>
  * </ol>
  *
  * F는 {@code Action}과 똑같이 12V 기준 값으로 내보낸다(Action이 실제 전압으로 보정해서 적용).
  */
 public class ShooterTuner extends Procedure {
     public ShooterTuner() {
-        super("Shooter PIDF Tuner", "슈터 플라이휠의 속도 PIDF(P, I, F)를 자동으로 찾는다. 공을 모두 빼고 실행하세요.");
+        super("Shooter PIDF Tuner", "Finds the shooter flywheel's velocity PIDF (P, I, F) automatically. Remove all balls before running.");
     }
 
     @Override
     public void run() throws InterruptedException {
-        Inputs in = inputs("Shooter", "슈터 모터 설정과 목표 성능을 입력하세요.");
+        Inputs in = inputs("Shooter", "Enter the shooter motor settings and the performance you want.");
         Inputs.Field<String> name = in.s("Motor Name").withDefault("shooter");
-        Inputs.Field<Direction> dir = in.e("Motor Direction (Shooter.REVERSED = true 면 Reversed)", Direction.class).withDefault(Direction.REVERSE);
-        Inputs.Field<Double> target = in.d("Target Velocity (ticks/s)").min(100.0).withDefault(1500.0);
-        Inputs.Field<Double> tolerance = in.d("Velocity Tolerance (ticks/s)").min(1.0).withDefault(50.0);
+        Inputs.Field<Direction> dir = in.e("Motor Direction (Reversed if Shooter.REVERSED = true)", Direction.class).withDefault(Shooter.REVERSED ? Direction.REVERSE : Direction.FORWARD);
+        Inputs.Field<Double> target = in.d("Target Velocity (ticks/s)").min(100.0).withDefault(Shooter.SHOOT_VELOCITY);
+        Inputs.Field<Double> tolerance = in.d("Velocity Tolerance (ticks/s)").min(1.0).withDefault(Shooter.READY_TOLERANCE);
         Inputs.Field<Double> overshoot = in.d("Max Overshoot (%)").min(0.0).withDefault(3.0);
+        Inputs.Field<Boolean> apply = in.b("Apply to the robot right away if passed (reverts when the robot is turned off)").withDefault(true);
         awaitInputs(in);
 
         Config cfg = new Config(name.get(), DcMotorSimple.Direction.valueOf(dir.get().name()),
                 target.get(), tolerance.get(), overshoot.get());
 
-        confirmation("Safety", "슈터가 풀파워를 포함해 여러 번 회전합니다. 공을 모두 빼고, 손과 케이블을 플라이휠에서 떨어뜨리세요. 전체 약 2분 걸립니다.");
+        confirmation("Safety", "The shooter will spin several times, including at full power. Remove all balls, and keep hands and cables away from the flywheel. Takes about 2 minutes in total.");
 
         // 1) F
         FeedforwardResult ff = runOpMode(new FeedforwardId(cfg));
-        if (ff == null) abort("중단되었습니다.");
-        if (ff.slope <= 0) abort("파워를 올려도 속도가 늘지 않습니다. 엔코더 연결이나 Motor Direction을 확인하세요 (측정 속도가 음수면 방향이 반대입니다).");
+        if (ff == null) abort("Stopped.");
+        if (ff.slope <= 0) abort("Speed does not rise with power. Check the encoder cable and Motor Direction (a negative measured speed means the direction is wrong).");
         if (ff.maxVelocity12V < cfg.target)
-            abort(String.format(Locale.US, "12V 풀파워 최고 속도가 %.0f ticks/s로 목표 %.0f보다 낮습니다. 목표 속도를 낮추세요.",
+            abort(String.format(Locale.US, "Top speed at 12V full power is %.0f ticks/s, below the target of %.0f. Lower the target velocity.",
                     ff.maxVelocity12V, cfg.target));
         double F = ff.f;
         result("Max Velocity @12V (ticks/s)", fmt(ff.maxVelocity12V));
-        result("Power for Target @12V", fmt(ff.powerForTarget12V));
+        result("Power for Target @12V", fmt(F * cfg.target / 32767.0));
         result("F", fmt(F));
 
         // 2) P
         Double P = runOpMode(new PSearch(cfg, F));
-        if (P == null) abort("중단되었습니다.");
-        result("P", fmt(P));
+        if (P == null) abort("Stopped.");
+        if (P.isNaN()) abort("Speed oscillates even at the smallest P. Check the encoder wiring and that the flywheel is fastened.");
 
         // 3) I
         Double I = runOpMode(new ISearch(cfg, P, F));
-        if (I == null) abort("중단되었습니다.");
-        result("I", fmt(I));
+        if (I == null) abort("Stopped.");
 
-        // 4) 검증
-        Verification v = runOpMode(new Verify(cfg, P, I, F));
-        if (v == null) abort("중단되었습니다.");
-        result("Spin-up 0 → target (s)", fmt(v.spinUpSec));
-        result("Recovery 60% → target (s)", fmt(v.recoverySec));
+        // 4) 검증 (흔들리면 P를 절반으로 낮춰 다시)
+        Verification v = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0) {
+                if (P <= PSearch.MIN_P) break;
+                P /= 2;
+            }
+            v = runOpMode(new Verify(cfg, P, I, F));
+            if (v == null) abort("Stopped.");
+            if (v.stable) break;
+        }
+        result("Verdict", v.verdict(cfg));
+        String before = String.format(Locale.US, "P = %s, I = %s, D = %s, F = %s", fmt(Shooter.P), fmt(Shooter.I), fmt(Shooter.D), fmt(Shooter.F));
+        if (apply.get() && v.passed(cfg)) {
+            // Shooter가 다음 루프부터 이 값을 쓴다. 코드 파일은 그대로라 계속 쓰려면 아래 코드를 옮겨 적어야 한다.
+            Shooter.P = P;
+            Shooter.I = I;
+            Shooter.D = 0;
+            Shooter.F = F;
+            result("Applied to Robot", "Yes (until the robot is turned off or code is uploaded)");
+        } else {
+            result("Applied to Robot", v.passed(cfg) ? "No (unchecked)" : "No (failed)");
+        }
+        result("Values Before Tuning", before);
+        result("P", fmt(P));
+        result("I", fmt(I));
+        result("Spin-up 0 → target (s)", time(v.spinUpSec));
+        result("Recovery 90% → target (s)", time(v.recoverySec));
         result("Overshoot (%)", fmt(v.overshootPercent));
         result("Steady-state Error (ticks/s)", fmt(v.steadyError));
         result("Noise σ (ticks/s)", fmt(v.noise));
 
         code(Language.JAVA, String.format(Locale.US,
-                "// robot/Shooter.java (25323)\n" +
+                "// robot/Shooter.java (25323)  (" + v.verdict(cfg) + ")\n" +
                 "public static double P = %s, I = %s, D = 0, F = %s;\n" +
                 "public static double SHOOT_VELOCITY = %s;",
                 fmt(P), fmt(I), fmt(F), fmt(cfg.target)));
@@ -88,6 +114,8 @@ public class ShooterTuner extends Procedure {
     static String fmt(double v) {
         return String.format(Locale.US, "%.4f", v).replaceAll("0+$", "").replaceAll("\\.$", ".0");
     }
+
+    static String time(double sec) { return Double.isNaN(sec) ? "not reached" : fmt(sec); }
 
     // ───────────────────────── 공통 ─────────────────────────
 
@@ -109,7 +137,8 @@ public class ShooterTuner extends Procedure {
     static final class StepStats {
         double riseSec = Double.NaN;   // target - tolerance 도달 시간
         double peak;                   // 최고 속도
-        double windowMean, windowStd;  // 마지막 구간 평균 / 표준편차 (필터된 속도 기준)
+        double windowMean, windowStd;  // 마지막 구간 평균 / 흔들림 (필터된 속도 기준, 천천히 오르내리는 추세는 뺌)
+        double lost;                   // 목표에서 벗어난 양의 합 ∫|target - v|dt (작을수록 빨리 회복)
 
         double overshootPercent(double target) { return Math.max(0, (peak - target) / target * 100); }
         double noise() { return windowStd; }
@@ -122,13 +151,33 @@ public class ShooterTuner extends Procedure {
 
     static final class Verification {
         double spinUpSec, recoverySec, overshootPercent, steadyError, noise;
+        boolean stable;
+
+        /** 불합격 이유. 합격이면 null. */
+        private String failure(Config cfg) {
+            if (!stable) return "speed oscillates or overshoots the target";
+            if (Double.isNaN(spinUpSec) || Double.isNaN(recoverySec)) return "did not reach the target speed in time";
+            if (Math.abs(steadyError) > cfg.tolerance / 2) return "speed stays off the target";
+            return null;
+        }
+
+        boolean passed(Config cfg) { return failure(cfg) == null; }
+
+        /** FTC DS integrated 앱이 Passed / Failed: 로 시작하는 이 글을 읽는다. 바꾸면 앱의 team.ts도 바꿔야 한다. */
+        String verdict(Config cfg) {
+            return passed(cfg) ? "Passed (shoot a few balls to double-check)" : "Failed: " + failure(cfg);
+        }
     }
 
     /** 슈터를 다루는 TuningOpMode 공통 기능. */
     abstract static class ShooterOpMode<R> extends TuningOpMode<R> {
-        static final double STEP_LOW_RATIO = 0.6;
+        /** 공을 쏜 직후를 흉내 낸 시작 속도 (목표의 90%). 너무 낮추면 모터가 최대 파워로만 돌아 P 차이가 안 보인다. */
+        static final double DROP_RATIO = 0.9;
+        /** 시작 속도로 맞출 때 쓰는 P. 시험하는 P와 상관없이 항상 같은 상태에서 출발하게 한다. */
+        static final double SETUP_P = 16;
         static final double VELOCITY_FILTER_SEC = 0.04;
         final Config cfg;
+        double p, i, f;
         DcMotorEx motor;
         String status = "";
 
@@ -167,7 +216,6 @@ public class ShooterTuner extends Procedure {
 
         /** Action과 같은 방식: F는 12V 기준 값 → 현재 전압으로 보정해서 적용. */
         void applyPidf(double p, double i, double d, double f12) {
-            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
             motor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
                     new PIDFCoefficients(p, i, d, f12 * 12.0 / voltage()));
         }
@@ -183,30 +231,40 @@ public class ShooterTuner extends Procedure {
             motor.setPower(0);
             long end = System.nanoTime() + 5_000_000_000L;
             while (active() && System.nanoTime() < end && Math.abs(motor.getVelocity()) > 30) {
-                show(String.format(Locale.US, "정지 대기  %.0f ticks/s", motor.getVelocity()));
+                show(String.format(Locale.US, "Waiting to stop  %.0f ticks/s", motor.getVelocity()));
             }
         }
 
-        /** 지금 설정된 상태로 seconds 동안 기다린다(텔레메트리 표시). */
-        void hold(double seconds, String label) {
-            long end = System.nanoTime() + (long) (seconds * 1e9);
-            while (active() && System.nanoTime() < end) {
-                show(String.format(Locale.US, "%s  %.0f ticks/s", label, motor.getVelocity()));
+        /** 속도를 목표의 90%로 떨어뜨렸다가 회복시키는 시험. 떨어진 뒤의 반응은 공을 쏜 직후와 같다. */
+        StepStats recover(double seconds, double windowSec) {
+            double low = cfg.target * DROP_RATIO;
+            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            applyPidf(SETUP_P, 0, 0, f);
+            motor.setVelocity(low);
+            long begin = System.nanoTime();
+            int near = 0;
+            while (active() && near < 10 && System.nanoTime() - begin < 2_500_000_000L) {
+                double v = motor.getVelocity();
+                near = Math.abs(v - low) <= Math.max(20, low * 0.015) ? near + 1 : 0;
+                show(String.format(Locale.US, "Getting ready  %.0f / %.0f ticks/s", v, low));
             }
+            applyPidf(p, i, 0, f);
+            return respond(seconds, windowSec);
         }
 
-        /** 폐루프로 low 속도에서 안정시킨 뒤 target으로 스텝을 주고 응답을 측정한다. low < 0이면 정지 상태에서 시작. */
-        StepStats step(double low, double seconds, double windowSec) {
-            if (low > 0) {
-                motor.setVelocity(low);
-                hold(1.5, "준비 (" + Math.round(low) + ")");
-            } else {
-                coastToStop();
-                applyPidfKeep();
-            }
+        /** 정지 상태에서 목표까지 올리는 시험. */
+        StepStats spinUp(double seconds, double windowSec) {
+            coastToStop();
+            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            applyPidf(p, i, 0, f);
+            return respond(seconds, windowSec);
+        }
+
+        /** 목표 속도를 주고 응답을 측정한다. */
+        private StepStats respond(double seconds, double windowSec) {
             StepStats s = new StepStats();
             s.peak = -Double.MAX_VALUE;
-            double sum = 0, sumSq = 0;
+            double st = 0, stt = 0, sv = 0, svv = 0, stv = 0;
             int count = 0;
 
             motor.setVelocity(cfg.target);
@@ -223,23 +281,24 @@ public class ShooterTuner extends Procedure {
                 filtered += alpha * (motor.getVelocity() - filtered);
 
                 s.peak = Math.max(s.peak, filtered);
+                s.lost += Math.abs(cfg.target - filtered) * dt;
                 if (Double.isNaN(s.riseSec) && filtered >= cfg.target - cfg.tolerance) s.riseSec = t;
                 if (t >= seconds - windowSec) {
-                    sum += filtered;
-                    sumSq += filtered * filtered;
+                    st += t; stt += t * t; sv += filtered; svv += filtered * filtered; stv += t * filtered;
                     count++;
                 }
-                show(String.format(Locale.US, "스텝 응답  %.0f / %.0f ticks/s", filtered, cfg.target));
+                show(String.format(Locale.US, "Measuring response  %.0f / %.0f ticks/s", filtered, cfg.target));
             }
-            if (count > 0) {
-                s.windowMean = sum / count;
-                s.windowStd = Math.sqrt(Math.max(0, sumSq / count - s.windowMean * s.windowMean));
+            if (count > 2) {
+                // 직선 추세를 뺀 나머지만 흔들림으로 본다. 안 그러면 P가 작아 천천히 오르는 것도 진동으로 오판한다.
+                double varT = stt / count - st / count * st / count;
+                double varV = svv / count - sv / count * sv / count;
+                double cov = stv / count - st / count * sv / count;
+                s.windowMean = sv / count;
+                s.windowStd = Math.sqrt(Math.max(0, varV - (varT > 0 ? cov * cov / varT : 0)));
             }
             return s;
         }
-
-        // coastToStop()이 파워 0으로 바꿔도 PIDF 계수는 유지되므로 모드만 되돌린다.
-        private void applyPidfKeep() { motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER); }
 
         /** 오버슈트 / 진동이 기준 안에 있는지 (= P나 I가 너무 크지 않은지). 느린 건 여기서 실패로 보지 않는다. */
         boolean stable(StepStats s) {
@@ -248,15 +307,15 @@ public class ShooterTuner extends Procedure {
         }
 
         String describe(StepStats s) {
-            return String.format(Locale.US, "rise %s  overshoot %.1f%%  σ %.0f  sse %.0f",
-                    Double.isNaN(s.riseSec) ? "미도달" : String.format(Locale.US, "%.2fs", s.riseSec),
+            return String.format(Locale.US, "rise %s  lost %.0f  overshoot %.1f%%  σ %.0f  sse %.0f",
+                    Double.isNaN(s.riseSec) ? "not reached" : String.format(Locale.US, "%.2fs", s.riseSec), s.lost,
                     s.overshootPercent(cfg.target), s.noise(), s.steadyError(cfg.target));
         }
 
         /** 왜 불안정한지 한 단어로. */
         String failReason(StepStats s) {
-            if (s.overshootPercent(cfg.target) > cfg.overshootPercent) return "오버슈트";
-            return "진동";
+            if (s.overshootPercent(cfg.target) > cfg.overshootPercent) return "overshoot";
+            return "oscillation";
         }
     }
 
@@ -266,7 +325,7 @@ public class ShooterTuner extends Procedure {
         private static final double[] POWERS = {0.3, 0.45, 0.6, 0.75, 0.9, 1.0};
 
         FeedforwardId(Config cfg) {
-            super("Feedforward (F)", "여러 파워로 슈터를 돌려 파워-속도 관계를 측정하고 F를 계산합니다. 약 30초.", cfg);
+            super("Feedforward (F)", "Spins the shooter at several powers to measure how speed follows power, then corrects F by the error left at the target speed. About 40 seconds.", cfg);
         }
 
         @Override
@@ -275,7 +334,7 @@ public class ShooterTuner extends Procedure {
             motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             for (int k = 0; k < POWERS.length && active(); k++) {
                 double power = POWERS[k];
-                status = String.format(Locale.US, "F 측정 %d/%d  power %.2f", k + 1, POWERS.length, power);
+                status = String.format(Locale.US, "Measuring F %d/%d  power %.2f", k + 1, POWERS.length, power);
                 motor.setPower(power);
                 waitSteady();
                 // 0.6초 평균
@@ -286,7 +345,7 @@ public class ShooterTuner extends Procedure {
                     vSum += motor.getVelocity();
                     voltSum += voltage();
                     n++;
-                    show(String.format(Locale.US, "평균 측정  %.0f ticks/s", motor.getVelocity()));
+                    show(String.format(Locale.US, "Averaging  %.0f ticks/s", motor.getVelocity()));
                 }
                 if (n == 0) break;
                 double v = vSum / n, volt = voltSum / n;
@@ -305,8 +364,50 @@ public class ShooterTuner extends Procedure {
             r.maxVelocity12V = r.slope + r.intercept;
             r.powerForTarget12V = (cfg.target - r.intercept) / r.slope;
             r.f = 32767.0 * r.powerForTarget12V / cfg.target;
+            // 목표에 못 가는 상태면 run()에서 이유를 알려 주고 중단한다
+            if (r.slope > 0 && r.maxVelocity12V >= cfg.target) r.f = refine(r.f, r.slope);
             coastToStop();
-            return r;
+            return active() ? r : null;
+        }
+
+        /**
+         * 목표 속도로 돌리면서 F를 고친다. 위 직선은 속도가 덜 올랐을 때 재서 F가 조금 크게 나오기 때문.
+         * F를 한 번 고쳐서 다시 돌려 보고, 실제로 속도가 변한 만큼으로 마무리한다(허브가 P를 어떤 단위로 쓰든 맞음).
+         */
+        private double refine(double f0, double slope) {
+            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            applyPidf(SETUP_P, 0, 0, f0);
+            motor.setVelocity(cfg.target);
+            double e0 = steadyError(f0, 3.0);
+            // 남는 오차를 메우는 데 필요한 파워 (P가 대신 내던 몫 + 속도 차이만큼) → F로 옮긴다
+            double f1 = f0 + (SETUP_P + 32767.0 / slope) * e0 / cfg.target;
+            double e1 = steadyError(f1, 2.0);
+            double refined = f1;
+            if (Math.abs(e0 - e1) >= 5) {
+                double byMeasure = f1 + e1 * (f1 - f0) / (e0 - e1);
+                if (Math.abs(byMeasure / f0 - 1) <= 0.15) refined = byMeasure; // 측정이 튀어 엉뚱한 값이 나오면 쓰지 않음
+            }
+            telemetry.log().add(String.format(Locale.US, "F %.3f → %.3f  (error left %.0f → %.0f)", f0, refined, e0, e1));
+            return refined;
+        }
+
+        /** 이 F로 목표 속도를 유지할 때 평균 오차(목표 - 속도). 전압이 변하면 Action처럼 0.5초마다 다시 보정한다. */
+        private double steadyError(double f12, double settleSec) {
+            status = String.format(Locale.US, "Correcting F  F = %.3f", f12);
+            double sum = 0;
+            int n = 0;
+            long start = System.nanoTime(), nextApply = start;
+            long measureFrom = start + (long) (settleSec * 1e9), end = measureFrom + 1_500_000_000L;
+            while (active() && System.nanoTime() < end) {
+                if (System.nanoTime() >= nextApply) {
+                    applyPidf(SETUP_P, 0, 0, f12);
+                    nextApply += 500_000_000L;
+                }
+                double v = motor.getVelocity();
+                if (System.nanoTime() >= measureFrom) { sum += cfg.target - v; n++; }
+                show(String.format(Locale.US, "%.0f / %.0f ticks/s", v, cfg.target));
+            }
+            return n == 0 ? 0 : sum / n;
         }
 
         /** 속도 변화가 0.3초 동안 1% 이내가 될 때까지(최대 3초) 기다린다. */
@@ -316,7 +417,7 @@ public class ShooterTuner extends Procedure {
             long refTime = start;
             while (active() && System.nanoTime() - start < 3_000_000_000L) {
                 double v = motor.getVelocity();
-                show(String.format(Locale.US, "안정화 대기  %.0f ticks/s", v));
+                show(String.format(Locale.US, "Waiting to settle  %.0f ticks/s", v));
                 if (System.nanoTime() - refTime >= 300_000_000L) {
                     if (System.nanoTime() - start > 800_000_000L && Math.abs(v - ref) <= Math.max(10, Math.abs(ref) * 0.01)) return;
                     ref = v;
@@ -329,51 +430,58 @@ public class ShooterTuner extends Procedure {
     // ───────────────────────── 2) P ─────────────────────────
 
     static final class PSearch extends ShooterOpMode<Double> {
-        /** 이보다 작은 P는 사실상 F만으로 도는 것과 같아 의미가 없다. */
-        private static final double MIN_P = 1.0, MAX_P = 256;
+        private static final double MIN_P = 1, START_P = 4, MAX_P = 256;
         private static final double GROW = 2.0;
+        /** 우연히 잘 나온 한 번에 속지 않게 P마다 이만큼 반복해서 평균낸다. */
+        private static final int REPEATS = 3;
+        /** 가장 좋은 것보다 이 비율 이내면 "비슷하다"고 보고 더 작은 P를 고른다. */
+        private static final double SIMILAR = 1.15;
         /** 연속으로 이만큼 불안정하면 더 키워도 나빠지기만 하므로 중단. */
         private static final int MAX_UNSTABLE_IN_ROW = 2;
-        private final double f;
 
         PSearch(Config cfg, double f) {
-            super("Proportional (P)", "목표의 60%에서 목표로 올리는 스텝을 P = 1, 2, 4, 8 … 로 반복하며 오버슈트/진동 없이 가장 빨리 회복하는 P를 찾습니다. 약 40초.", cfg);
+            super("Proportional (P)", "Copies the 10% speed drop of a shot, 3 times for each P = 4, 8, 16 …, and picks the smallest P that recovers fast enough. About 45 seconds.", cfg);
             this.f = f;
         }
 
         @Override
         Double runShooter() {
-            double best = Double.NaN, bestScore = Double.MAX_VALUE;
-            int unstableInRow = 0, trial = 0;
-            for (double p = MIN_P; p <= MAX_P && active(); p *= GROW) {
-                trial++;
-                status = String.format(Locale.US, "P 탐색 #%d  P = %s  (best %s)", trial, fmt(p),
-                        Double.isNaN(best) ? "-" : fmt(best));
-                applyPidf(p, 0, 0, f);
-                StepStats s = step(cfg.target * STEP_LOW_RATIO, 2.0, 0.7);
-                if (!active()) return null;
-
-                if (stable(s)) {
-                    unstableInRow = 0;
-                    // 빨리 도달할수록 좋음. 못 도달했으면 남은 오차가 작을수록 좋음(항상 도달한 것보다 뒤).
-                    double score = Double.isNaN(s.riseSec)
-                            ? 100 + Math.abs(s.steadyError(cfg.target))
-                            : s.riseSec;
-                    if (score < bestScore) { bestScore = score; best = p; }
-                    telemetry.log().add("P " + fmt(p) + " OK    " + describe(s));
-                } else {
-                    unstableInRow++;
-                    telemetry.log().add("P " + fmt(p) + " " + failReason(s) + "  " + describe(s));
-                    if (unstableInRow >= MAX_UNSTABLE_IN_ROW) break;
-                }
+            List<double[]> good = new ArrayList<>(); // {P, lost}
+            int unstableInRow = 0;
+            for (double tryP = START_P; tryP <= MAX_P && active(); tryP *= GROW) {
+                if (test(tryP, good)) unstableInRow = 0;
+                else if (++unstableInRow >= MAX_UNSTABLE_IN_ROW) break;
             }
+            for (double tryP = START_P / GROW; good.isEmpty() && tryP >= MIN_P && active(); tryP /= GROW) test(tryP, good);
             coastToStop();
             if (!active()) return null;
-            if (Double.isNaN(best)) {
-                telemetry.log().add("P = " + fmt(MIN_P) + "부터 불안정 → 측정 노이즈가 크거나 Tolerance가 너무 작습니다. MIN_P 사용.");
-                return MIN_P;
-            }
+
+            double least = Double.MAX_VALUE;
+            for (double[] g : good) least = Math.min(least, g[1]);
+            double best = Double.NaN;
+            for (double[] g : good) if (g[1] <= least * SIMILAR && !(g[0] >= best)) best = g[0];
             return best;
+        }
+
+        /** 한 P를 REPEATS번 시험한다. 안정적이면 good에 넣고 true. */
+        private boolean test(double tryP, List<double[]> good) {
+            p = tryP;
+            StepStats mean = new StepStats();
+            mean.riseSec = 0;
+            for (int k = 0; k < REPEATS && active(); k++) {
+                status = String.format(Locale.US, "Searching P  P = %s  (%d/%d)", fmt(p), k + 1, REPEATS);
+                StepStats s = recover(1.0, 0.5);
+                mean.riseSec += s.riseSec / REPEATS;
+                mean.peak += s.peak / REPEATS;
+                mean.windowMean += s.windowMean / REPEATS;
+                mean.windowStd += s.windowStd / REPEATS;
+                mean.lost += s.lost / REPEATS;
+            }
+            if (!active()) return false;
+            boolean ok = stable(mean);
+            if (ok) good.add(new double[]{p, mean.lost});
+            telemetry.log().add("P " + fmt(p) + (ok ? " OK    " : " " + failReason(mean) + "  ") + describe(mean));
+            return ok;
         }
     }
 
@@ -381,10 +489,9 @@ public class ShooterTuner extends Procedure {
 
     static final class ISearch extends ShooterOpMode<Double> {
         private static final double[] CANDIDATES = {0, 0.05, 0.1, 0.25, 0.5, 1.0};
-        private final double p, f;
 
         ISearch(Config cfg, double p, double f) {
-            super("Integral (I)", "정상상태 오차가 남는지 보고, 오차를 없애는 가장 작은 I를 찾습니다. 약 30초.", cfg);
+            super("Integral (I)", "Checks whether a steady error is left, and picks the smallest I that removes it. About 30 seconds.", cfg);
             this.p = p;
             this.f = f;
         }
@@ -394,10 +501,9 @@ public class ShooterTuner extends Procedure {
             double goodError = Math.max(5, cfg.tolerance * 0.25);
             double bestI = 0, bestErr = Double.MAX_VALUE;
             for (int k = 0; k < CANDIDATES.length && active(); k++) {
-                double i = CANDIDATES[k];
-                status = String.format(Locale.US, "I 탐색 %d/%d  I = %s  (P = %s)", k + 1, CANDIDATES.length, fmt(i), fmt(p));
-                applyPidf(p, i, 0, f);
-                StepStats s = step(cfg.target * STEP_LOW_RATIO, 3.0, 1.0);
+                i = CANDIDATES[k];
+                status = String.format(Locale.US, "Searching I %d/%d  I = %s  (P = %s)", k + 1, CANDIDATES.length, fmt(i), fmt(p));
+                StepStats s = recover(2.0, 1.0);
                 if (!active()) return null;
                 double err = Math.abs(s.steadyError(cfg.target));
                 boolean ok = stable(s);
@@ -415,10 +521,8 @@ public class ShooterTuner extends Procedure {
     // ───────────────────────── 4) 검증 ─────────────────────────
 
     static final class Verify extends ShooterOpMode<Verification> {
-        private final double p, i, f;
-
         Verify(Config cfg, double p, double i, double f) {
-            super("Verification", "찾은 값으로 정지 → 목표, 60% → 목표 응답을 측정합니다. 약 15초.", cfg);
+            super("Verification", "Runs stop → target and 90% → target with the values found, and decides whether they pass. About 15 seconds.", cfg);
             this.p = p;
             this.i = i;
             this.f = f;
@@ -426,20 +530,21 @@ public class ShooterTuner extends Procedure {
 
         @Override
         Verification runShooter() {
-            applyPidf(p, i, 0, f);
-            status = "검증 1/2: 정지 → 목표";
-            StepStats fromZero = step(-1, 3.0, 1.0);
-            status = "검증 2/2: 60% → 목표";
-            StepStats recovery = step(cfg.target * STEP_LOW_RATIO, 3.0, 1.0);
+            status = "Verifying 1/2: stop → target";
+            StepStats fromZero = spinUp(3.0, 1.0);
+            status = "Verifying 2/2: 90% → target";
+            StepStats recovery = recover(2.0, 1.0);
             coastToStop();
             if (!active()) return null;
 
             Verification v = new Verification();
+            // 정지에서 올릴 때는 마지막까지 속도가 오르는 중일 수 있어 흔들림을 따지지 않는다
+            v.stable = stable(recovery) && fromZero.overshootPercent(cfg.target) <= cfg.overshootPercent;
             v.spinUpSec = fromZero.riseSec;
             v.recoverySec = recovery.riseSec;
             v.overshootPercent = Math.max(fromZero.overshootPercent(cfg.target), recovery.overshootPercent(cfg.target));
             v.steadyError = recovery.steadyError(cfg.target);
-            v.noise = Math.max(fromZero.noise(), recovery.noise());
+            v.noise = recovery.noise();
             return v;
         }
     }
